@@ -1,4 +1,4 @@
-# @justomat/pi-heads-up
+# @geraldi/pi-heads-up
 
 A standalone Pi extension with 1-to-1 feature parity with Claude Code's Heads-Up (`cc-plugin-you-should-know`) mod.
 
@@ -9,10 +9,14 @@ A background side agent watches long tasks and flags consequential details you m
 ## Install
 
 ```bash
-pi install https://github.com/justomat/pi-heads-up
+pi install npm:@geraldi/pi-heads-up
 ```
 
-Or install from a GitHub Release tarball artifact.
+Or install directly from GitHub:
+
+```bash
+pi install https://github.com/justomat/pi-heads-up
+```
 
 ## Keypress Actions
 

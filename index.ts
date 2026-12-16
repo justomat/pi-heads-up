@@ -1,5 +1,5 @@
 /**
- * @justomat/pi-heads-up — Pi extension with 1-to-1 Claude Code Heads-Up parity.
+ * @geraldi/pi-heads-up — Pi extension with 1-to-1 Claude Code Heads-Up parity.
  *
  * A background side agent watches long tasks and flags consequential things you
  * might miss:
