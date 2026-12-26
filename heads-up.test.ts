@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderCard, renderChips } from './card.js';
 import { DEFAULT_CONFIG, loadConfig, pushFront, readStore, updateStore } from './config.js';
-import { Panel, resolveDirectKey, type Shown } from './index.js';
+import { Panel, resolveDirectKey, sideRequest, type Shown } from './index.js';
 import { parseNote, type Note } from './parse.js';
 import { buildDigest, checkPrompt, variantPrompt } from './prompt.js';
 
@@ -241,5 +241,42 @@ describe('Panel interaction', () => {
 
     panel.handleInput('\x1b');
     expect(actions).toEqual(['chat', 'not_relevant', 'known', 'dismissed', 'close']);
+  });
+});
+
+describe('sideRequest', () => {
+  const reply = (stopReason = 'stop') => ({
+    role: 'assistant',
+    content: [{ type: 'text', text: 'ok' }],
+    stopReason,
+    errorMessage: stopReason === 'error' ? 'boom' : undefined,
+  });
+
+  it('uses the simple stream API with the lowest thinking level', async () => {
+    const streamSimple = vi.fn(() => ({ result: async () => reply() }));
+    const model = { provider: '~latest', id: 'claude-opus', api: 'pi-virtual' };
+    const signal = new AbortController().signal;
+
+    const result = await sideRequest({ streamSimple } as never, model as never, 'system', 'digest', signal);
+
+    expect(result.stopReason).toBe('stop');
+    expect(streamSimple).toHaveBeenCalledTimes(1);
+    const [calledModel, context, options] = streamSimple.mock.calls[0] as unknown as [
+      unknown,
+      { systemPrompt: string; messages: Array<{ role: string }> },
+      Record<string, unknown>,
+    ];
+    expect(calledModel).toBe(model);
+    expect(context.systemPrompt).toBe('system');
+    expect(context.messages[0]?.role).toBe('user');
+    expect(options).toMatchObject({ reasoning: 'minimal', cacheRetention: 'none', signal });
+    expect(typeof options.sessionId).toBe('string');
+  });
+
+  it('throws the provider error message', async () => {
+    const streamSimple = vi.fn(() => ({ result: async () => reply('error') }));
+    await expect(
+      sideRequest({ streamSimple } as never, {} as never, 's', 't', new AbortController().signal),
+    ).rejects.toThrow('boom');
   });
 });
