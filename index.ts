@@ -60,6 +60,29 @@ import {
   variantSystem,
 } from './prompt.js';
 
+/**
+ * One tool-less request for the side agent. The simple stream API routes virtual models, which
+ * `complete()` rejects. Without a level, Pi sends effort `none`, which some Codex workspaces reject;
+ * `minimal` is clamped to the cheapest level each model supports.
+ */
+export async function sideRequest(
+  registry: ExtensionContext['modelRegistry'],
+  model: Model<Api>,
+  systemPrompt: string,
+  text: string,
+  signal: AbortSignal,
+) {
+  const reply = await registry
+    .streamSimple(
+      model,
+      { systemPrompt, messages: [{ role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() }] },
+      { reasoning: 'minimal', cacheRetention: 'none', sessionId: uuidv7(), signal },
+    )
+    .result();
+  if (reply.stopReason === 'error') throw new Error(reply.errorMessage ?? 'request failed');
+  return reply;
+}
+
 const WIDGET_KEY = 'heads-up';
 const INSIGHT_KEY = 'heads-up-insight';
 const TICK_MS = 10_000;
@@ -455,15 +478,7 @@ export default function headsUp(pi: ExtensionAPI) {
     systemPrompt: string,
     text: string,
     signal: AbortSignal,
-  ) => {
-    const reply = await ctx.modelRegistry.complete(
-      model,
-      { systemPrompt, messages: [{ role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() }] },
-      { cacheRetention: 'none', sessionId: uuidv7(), signal },
-    );
-    if (reply.stopReason === 'error') throw new Error(reply.errorMessage ?? 'request failed');
-    return reply;
-  };
+  ) => sideRequest(ctx.modelRegistry, model, systemPrompt, text, signal);
 
   /** One tool-less side request over a digest of the session, with automatic session-model fallback. */
   const ask = async (ctx: ExtensionContext, systemPrompt: string, text: string, signal: AbortSignal) => {
